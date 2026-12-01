@@ -13,6 +13,6 @@ jobs:
     name: meta_https helper tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
       - run: sh patches/common/run-tests.sh
