@@ -2,7 +2,7 @@
 //!
 //! Browser clients speak WebTransport datagrams (or binary WebSocket frames)
 //! using the same `[u16be dest/src port][payload]` framing as
-//! `xpilot-web`'s gateway. This process sits next to `xpilots` / `xpilots-tng`
+//! the `xpilot-js` gateway. This process sits next to `xpilots` / `xpilots-tng`
 //! and forwards each session through one ephemeral UDP socket to the local
 //! game ports. It never relays to arbitrary hosts.
 

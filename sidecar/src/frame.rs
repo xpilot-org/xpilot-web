@@ -1,4 +1,4 @@
-//! Binary framing shared with `xpilot-web`: `[u16be port][udp payload]`.
+//! Binary framing shared with `xpilot-js`: `[u16be port][udp payload]`.
 //!
 //! Client → edge: `port` is the destination UDP port on the game host.
 //! Edge → client: `port` is the source UDP port of the datagram from the game.

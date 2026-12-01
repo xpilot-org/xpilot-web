@@ -38,7 +38,7 @@ struct UdpQuery {
     /// Destination contact port on the co-located game host.
     port: Option<u16>,
     /// Ignored (host is always the co-located game). Accepted so the
-    /// existing `xpilot-web` client can point at us without a URL change
+    /// existing `xpilot-js` client can point at us without a URL change
     /// besides host/port.
     host: Option<String>,
 }

@@ -1,7 +1,10 @@
 # XPilot WebTransport and WebSocket transport
 
+> Canonical copy, part of [`xpilot-web`](../README.md). The reference
+> implementation is the [`xpilot-edge` sidecar](../sidecar).
+
 This is the public protocol spoken by
-[`xpilot-edge`](https://github.com/xpilot-org/xpilot-edge), a co-located
+[`xpilot-edge`](../sidecar), a co-located
 sidecar that bridges a browser to a classic, NG, or TNG XPilot game
 server. The browser keeps the **classic binary game protocol**; this
 sidecar only changes how datagrams travel between the browser and the
@@ -18,7 +21,7 @@ configured game ports plus login ports the game itself announced.
 
 The HTTPS meta directory advertises these endpoints in each server's
 optional `transports` object — see the
-[HTTPS meta API](https://github.com/xpilot-org/xpilot-meta/blob/main/docs/HTTPS-API.md).
+[HTTPS meta API](HTTPS-API.md).
 
 Live reference deployment: `game1.xpilot.org:4433` in front of
 Tournament (`:15345`, Classic 4.5.5) and The Globe (`:15346`, TNG
@@ -42,7 +45,7 @@ methods `GET` and `OPTIONS`, headers `Content-Type, Authorization`,
 | `https://HOST:4433/info` | HTTPS | JSON described below |
 | `https://HOST:4433/udp?port=15346` | WebTransport (HTTP/3 QUIC datagrams) | Binary frames and JSON control datagrams |
 | `wss://HOST:4433/udp?port=15346` | WebSocket | Binary frames and text JSON control |
-| `wss://HOST:4433/native-ws?port=15346` | WebSocket | Alias of `/udp`, kept for existing `xpilot-web` clients |
+| `wss://HOST:4433/native-ws?port=15346` | WebSocket | Alias of `/udp`, kept for existing `xpilot-js` clients |
 
 An ignored `host=` query parameter is accepted on `/udp` so a client
 that already built `?host=&port=` URLs for the legacy gateway can point
@@ -154,7 +157,7 @@ order below.
 
 The same layout is used for WebTransport datagrams, WebTransport
 unidirectional streams, and binary WebSocket frames, matching
-`xpilot-web`'s existing gateway:
+the `xpilot-js` gateway:
 
 ```
 [u16 destination-or-source port, big-endian][UDP payload]
@@ -367,11 +370,11 @@ Additional guarantees:
   address; packets sent to `127.0.0.1:15346` never arrive.
 
 Runtime configuration is documented in the
-[README](../README.md#configuration).
+[sidecar README](../sidecar/README.md#configuration).
 
 ## Related specifications
 
-- [HTTPS meta API v1](https://github.com/xpilot-org/xpilot-meta/blob/main/docs/HTTPS-API.md)
+- [HTTPS meta API v1](HTTPS-API.md)
   — `GET /v1/servers.json`, `POST /v1/heartbeat`, the `transports`
   object, `meta` / `meta2` failover, and the UDP meta end-of-life plan
 - [Classic meta protocol](https://github.com/xpilot-org/xpilot-meta/blob/main/docs/PROTOCOL.md)

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-2.0-only"
 description = "Co-located WebTransport + WebSocket sidecar that bridges browser clients to a classic/TNG XPilot game server over loopback UDP"
-repository = "https://github.com/xpilot-org/xpilot-edge"
+repository = "https://github.com/xpilot-org/xpilot-web"
 default-run = "xpilot-edge"
 
 [lib]

@@ -1,4 +1,9 @@
-# xpilot-edge
+# xpilot-edge (sidecar)
+
+> Part of [`xpilot-web`](../README.md), the umbrella for bringing XPilot to
+> the web era. This directory was the standalone `xpilot-org/xpilot-edge`
+> repo (history preserved); the wire protocol is in
+> [`protocols/TRANSPORT-PROTOCOL.md`](../protocols/TRANSPORT-PROTOCOL.md).
 
 Co-located **WebTransport** (HTTP/3 QUIC datagrams) + **WebSocket** sidecar
 for a classic or TNG XPilot game server.
@@ -11,7 +16,7 @@ relay: the only destination is the co-located game.
 The [architecture and rationale](https://www.xpilot.org/modern/) explains how
 this sidecar fits the 2026 stack. Play in the browser at
 [play.xpilot.org](https://play.xpilot.org/), and see the
-[xpilot-web](https://github.com/xpilot-org/xpilot-web) client and
+[xpilot-js](https://github.com/xpilot-org/xpilot-js) client and
 [xpilot-meta](https://github.com/xpilot-org/xpilot-meta) directory that
 complete it.
 
@@ -29,8 +34,8 @@ run `./target/release/xpilot-edge` with the same environment variables.
 ### 1. Run `xpilot-edge` next to `xpilots`
 
 ```bash
-git clone https://github.com/xpilot-org/xpilot-edge.git
-cd xpilot-edge
+git clone https://github.com/xpilot-org/xpilot-web.git
+cd xpilot-web/sidecar
 docker build -t xpilot-edge .
 
 mkdir -p ./certs
@@ -78,7 +83,7 @@ auto-discovers `https://<YOUR_DOMAIN>:4433/info` and does not need `&hash=`.
 
 ## Protocol
 
-Framing is the same as `xpilot-web`'s gateway, so the browser client can
+Framing is the same as the `xpilot-js` gateway, so the browser client can
 point at `xpilot-edge` with almost no net-layer change:
 
 ```
@@ -91,9 +96,9 @@ carries control JSON: `{"op":"hello",...}`, `{"op":"rebind"}`, `{"op":"ping"}`.
 The formal protocol specification — endpoints, `serverCertificateHashes`,
 `[u16be port][payload]` framing, control messages, and the client
 fallback order (`WebTransport → direct WSS → legacy gateway`) — is in
-[`docs/TRANSPORT-PROTOCOL.md`](docs/TRANSPORT-PROTOCOL.md). The HTTPS
+[`protocols/TRANSPORT-PROTOCOL.md`](../protocols/TRANSPORT-PROTOCOL.md). The HTTPS
 meta directory that advertises these transports is documented in the
-[`xpilot-meta` HTTPS API](https://github.com/xpilot-org/xpilot-meta/blob/main/docs/HTTPS-API.md).
+[HTTPS meta API](../protocols/HTTPS-API.md).
 
 ## Endpoints
 
@@ -110,7 +115,7 @@ orange-cloud `game1` / `meta`.
 
 `/info` is served with the sidecar's TLS certificate. Until an operator
 PEM (Let's Encrypt) is installed, that certificate is the 14-day
-self-signed one, so browsers cannot fetch `/info` directly. `xpilot-web`
+self-signed one, so browsers cannot fetch `/info` directly. `xpilot-js`
 reads `certHashSha256` from the HTTPS meta directory or from `&hash=` in
 the `/join` URL, and only probes `/info` itself when the certificate is
 publicly trusted.
@@ -235,7 +240,7 @@ ssh beocloud 'mkdir -p /var/lib/xpilot-edge /opt/xpilot/edge && cd /opt/xpilot/e
 Open UDP/TCP `4433` in both UFW and the DigitalOcean cloud firewall
 before clients will reach the sidecar. Leave `game1.xpilot.org` DNS-only.
 
-## How `xpilot-web` connects
+## How `xpilot-js` connects
 
 1. For a meta-listed server, use the `webtransport` URL and `certHashSha256`
    advertised in the HTTPS meta directory. For a direct or unlisted server,
@@ -261,4 +266,4 @@ before clients will reach the sidecar. Leave `game1.xpilot.org` DNS-only.
 ## License
 
 [GPL-2.0-only](LICENSE). Please report security issues through
-[private vulnerability reporting](https://github.com/xpilot-org/xpilot-edge/security/advisories/new).
+[private vulnerability reporting](https://github.com/xpilot-org/xpilot-web/security/advisories/new).

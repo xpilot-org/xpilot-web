@@ -1,0 +1,18 @@
+name: patches
+on:
+  push:
+    branches: [main]
+    paths: ["patches/**", ".github/workflows/patches.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["patches/**", ".github/workflows/patches.yml"]
+permissions:
+  contents: read
+jobs:
+  helper:
+    name: meta_https helper tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+      - run: sh patches/common/run-tests.sh

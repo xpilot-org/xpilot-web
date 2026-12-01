@@ -1,15 +1,24 @@
-name: ci
+name: sidecar
 on:
   push:
     branches: [main]
+    paths: ["sidecar/**", ".github/workflows/sidecar.yml"]
   pull_request:
     branches: [main]
+    paths: ["sidecar/**", ".github/workflows/sidecar.yml"]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sidecar
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sidecar
       - run: cargo test --all-targets
       - run: cargo build --release
