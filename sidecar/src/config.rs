@@ -45,8 +45,18 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
+        Self::from_lookup(&|k| env::var(k).ok())
+    }
+
+    /// Same keys and defaults as [`Config::from_env`], but values come from
+    /// `lookup` instead of the process environment. Used by the optional
+    /// C-ABI embedding layer (`ffi` feature), where a host server passes
+    /// settings explicitly.
+    pub fn from_lookup(lookup: &dyn Fn(&str) -> Option<String>) -> anyhow::Result<Self> {
+        let env_or = |key: &str, default: &str| env_or(lookup, key, default);
+        let env_path = |key: &str| env_path(lookup, key);
         let host = env_or("BIND", "0.0.0.0");
-        let port = env_parse("PORT", DEFAULT_PORT)?;
+        let port = env_parse(lookup, "PORT", DEFAULT_PORT)?;
         let bind: SocketAddr = format!("{host}:{port}")
             .parse()
             .map_err(|e| anyhow::anyhow!("BIND/PORT: {e}"))?;
@@ -54,21 +64,22 @@ impl Config {
         let game_addr: IpAddr = env_or("GAME_ADDR", "127.0.0.1")
             .parse()
             .map_err(|e| anyhow::anyhow!("GAME_ADDR: {e}"))?;
-        let udp_bind: IpAddr = match env::var("UDP_BIND") {
-            Ok(v) if !v.is_empty() => v.parse().map_err(|e| anyhow::anyhow!("UDP_BIND: {e}"))?,
+        let udp_bind: IpAddr = match lookup("UDP_BIND") {
+            Some(v) if !v.is_empty() => v.parse().map_err(|e| anyhow::anyhow!("UDP_BIND: {e}"))?,
             _ => game_addr,
         };
 
         let public_host = env_or("GAME_HOST", "game1.xpilot.org");
-        let public_port = match env::var("PUBLIC_PORT") {
-            Ok(v) if !v.is_empty() => Some(v.parse().map_err(|e| anyhow::anyhow!("PUBLIC_PORT: {e}"))?),
+        let public_port = match lookup("PUBLIC_PORT") {
+            Some(v) if !v.is_empty() => {
+                Some(v.parse().map_err(|e| anyhow::anyhow!("PUBLIC_PORT: {e}"))?)
+            }
             _ => None,
         };
 
         let game_ports = PortSet::parse(&env_or("GAME_PORTS", "15345,15346,15400-15415"))?;
 
-        let allowed_origins = env::var("ALLOWED_ORIGINS")
-            .ok()
+        let allowed_origins = lookup("ALLOWED_ORIGINS")
             .map(|s| {
                 s.split(',')
                     .map(|x| x.trim().to_string())
@@ -77,8 +88,7 @@ impl Config {
             })
             .unwrap_or_else(|| vec!["https://play.xpilot.org".into()]);
 
-        let mut sans: Vec<String> = env::var("CERT_SANS")
-            .ok()
+        let mut sans: Vec<String> = lookup("CERT_SANS")
             .map(|s| {
                 s.split(',')
                     .map(|x| x.trim().to_string())
@@ -106,16 +116,16 @@ impl Config {
             udp_bind,
             game_ports,
             allowed_origins,
-            max_sessions: env_parse("MAX_SESSIONS", 200)?,
-            max_per_ip: env_parse("MAX_PER_IP", 8)?,
-            idle: Duration::from_secs(env_parse("IDLE_SECS", 120)?),
-            pps: env_parse("PPS", 120.0)?,
-            bps: env_parse("BPS", 65536.0)?,
-            max_dgram: env_parse("MAX_DGRAM", DEFAULT_MAX_DGRAM)?,
+            max_sessions: env_parse(lookup, "MAX_SESSIONS", 200)?,
+            max_per_ip: env_parse(lookup, "MAX_PER_IP", 8)?,
+            idle: Duration::from_secs(env_parse(lookup, "IDLE_SECS", 120)?),
+            pps: env_parse(lookup, "PPS", 120.0)?,
+            bps: env_parse(lookup, "BPS", 65536.0)?,
+            max_dgram: env_parse(lookup, "MAX_DGRAM", DEFAULT_MAX_DGRAM)?,
             tls_cert_pem: env_path("TLS_CERT_PEM"),
             tls_key_pem: env_path("TLS_KEY_PEM"),
             cert_dir: env_path("CERT_DIR"),
-            rotate_before: Duration::from_secs(env_parse("ROTATE_BEFORE_SECS", 24 * 3600)?),
+            rotate_before: Duration::from_secs(env_parse(lookup, "ROTATE_BEFORE_SECS", 24 * 3600)?),
             subject_alt_names: sans,
         })
     }
@@ -163,27 +173,29 @@ impl Config {
     }
 }
 
-fn env_or(key: &str, default: &str) -> String {
-    match env::var(key) {
-        Ok(v) if !v.is_empty() => v,
+fn env_or(lookup: &dyn Fn(&str) -> Option<String>, key: &str, default: &str) -> String {
+    match lookup(key) {
+        Some(v) if !v.is_empty() => v,
         _ => default.to_string(),
     }
 }
 
-fn env_parse<T: std::str::FromStr>(key: &str, default: T) -> anyhow::Result<T>
+fn env_parse<T: std::str::FromStr>(
+    lookup: &dyn Fn(&str) -> Option<String>,
+    key: &str,
+    default: T,
+) -> anyhow::Result<T>
 where
     T::Err: std::fmt::Display,
 {
-    match env::var(key) {
-        Ok(v) if !v.is_empty() => v
-            .parse()
-            .map_err(|e| anyhow::anyhow!("{key}={v:?}: {e}")),
+    match lookup(key) {
+        Some(v) if !v.is_empty() => v.parse().map_err(|e| anyhow::anyhow!("{key}={v:?}: {e}")),
         _ => Ok(default),
     }
 }
 
-fn env_path(key: &str) -> Option<PathBuf> {
-    env::var(key).ok().filter(|s| !s.is_empty()).map(PathBuf::from)
+fn env_path(lookup: &dyn Fn(&str) -> Option<String>, key: &str) -> Option<PathBuf> {
+    lookup(key).filter(|s| !s.is_empty()).map(PathBuf::from)
 }
 
 /// A set of UDP ports this sidecar is allowed to talk to on `game_addr`.
@@ -207,8 +219,14 @@ impl PortSet {
                 continue;
             }
             if let Some((a, b)) = part.split_once('-') {
-                let start: u16 = a.trim().parse().map_err(|e| anyhow::anyhow!("port {a}: {e}"))?;
-                let end: u16 = b.trim().parse().map_err(|e| anyhow::anyhow!("port {b}: {e}"))?;
+                let start: u16 = a
+                    .trim()
+                    .parse()
+                    .map_err(|e| anyhow::anyhow!("port {a}: {e}"))?;
+                let end: u16 = b
+                    .trim()
+                    .parse()
+                    .map_err(|e| anyhow::anyhow!("port {b}: {e}"))?;
                 if start > end {
                     anyhow::bail!("port range {part} is inverted");
                 }
@@ -216,7 +234,9 @@ impl PortSet {
                     ports.insert(p);
                 }
             } else {
-                let p: u16 = part.parse().map_err(|e| anyhow::anyhow!("port {part}: {e}"))?;
+                let p: u16 = part
+                    .parse()
+                    .map_err(|e| anyhow::anyhow!("port {part}: {e}"))?;
                 ports.insert(p);
             }
         }

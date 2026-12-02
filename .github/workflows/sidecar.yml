@@ -2,10 +2,10 @@ name: sidecar
 on:
   push:
     branches: [main]
-    paths: ["sidecar/**", ".github/workflows/sidecar.yml"]
+    paths: ["sidecar/**", "patches/webtransport/**", ".github/workflows/sidecar.yml"]
   pull_request:
     branches: [main]
-    paths: ["sidecar/**", ".github/workflows/sidecar.yml"]
+    paths: ["sidecar/**", "patches/webtransport/**", ".github/workflows/sidecar.yml"]
 permissions:
   contents: read
 jobs:
@@ -21,4 +21,8 @@ jobs:
         with:
           workspaces: sidecar
       - run: cargo test --all-targets
+      - run: cargo test --all-features --all-targets
       - run: cargo build --release
+      # libxpilot_edge (feature `ffi`): build, then smoke-test it from C
+      - run: scripts/test-c-embed.sh
+      - run: ../patches/webtransport/common/run-tests.sh

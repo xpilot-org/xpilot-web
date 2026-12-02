@@ -15,6 +15,11 @@ path = "src/lib.rs"
 name = "xpilot-edge"
 path = "src/main.rs"
 
+[features]
+# Optional C-ABI embedding layer (`libxpilot_edge`, see include/xpilot_edge.h).
+# Off by default: the `xpilot-edge` binary and its Docker image are unchanged.
+ffi = []
+
 [dependencies]
 anyhow = "1"
 arc-swap = "1"

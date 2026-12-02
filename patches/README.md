@@ -9,7 +9,9 @@ These are **reference patches**. They let an existing XPilot server register
 with the HTTPS meta ([`protocols/HTTPS-API.md`](../protocols/HTTPS-API.md)) next to, not
 instead of, the classic UDP `5500` report, so a server keeps working before,
 during and after the raw-UDP sunset (end of 2027). Nothing here has been sent
-upstream; no pull requests have been opened. Maintainers and operators can
+upstream; no pull requests have been opened. See [`PORTS.md`](PORTS.md) for every
+active port and its upgrade path, and [`webtransport/`](webtransport/README.md)
+for the native WebTransport path (`libxpilot_edge`). Maintainers and operators can
 apply a patch as is, or lift [`common/meta_https.c`](common/meta_https.c) into
 their own tree.
 

@@ -24,8 +24,8 @@ discovery and browser-ready transports; the game wire protocols stay as
 they are.
 
 - **[Protocol specs](protocols/)** — the [HTTPS meta API](protocols/HTTPS-API.md) and the [WebTransport / WebSocket game transport](protocols/TRANSPORT-PROTOCOL.md)
-- **[xpilot-edge](sidecar/)** — a drop-in sidecar that gives an unchanged server browser transports
-- **[Server patches](patches/)** — HTTPS meta registration for Classic, NG, TNG, and Infinity
+- **[xpilot-edge](sidecar/)** — a drop-in sidecar that gives an unchanged server browser transports, also buildable as an embeddable C library, `libxpilot_edge`
+- **[Server patches](patches/)** — HTTPS meta registration for Classic, NG, TNG, and Infinity, plus the [port inventory](patches/PORTS.md) and [native WebTransport guides](patches/webtransport/README.md)
 - **[xpilot-meta](https://github.com/xpilot-org/xpilot-meta)** — the HTTPS server directory, plus the classic-protocol meta and the bridge between them
 
 **2. Web apps** — leverage modern browsers for fast, easy play: find a
@@ -63,6 +63,10 @@ the UDP relay, as long as it is on the public meta list.
   `xpilots` for direct WebTransport / WebSocket play from the browser.
 - **HTTPS meta (before the end of 2027):** apply the [reference patch](patches/README.md)
   for your server family, or lift `patches/common/meta_https.c` into your tree.
+- **One process instead of two (C/C++ servers):** link
+  [`libxpilot_edge`](sidecar/README.md#libxpilot_edge-embeddable-c-library) and
+  start the edge inside the server ([guide](patches/webtransport/c-servers.md)).
+  Preparation only for now.
 - **Already have WebSocket (Infinity):** allow `https://play.xpilot.org`
   in `-webOrigin` and advertise your `wss://` endpoint in heartbeats
   (see the Infinity patch).
@@ -77,9 +81,12 @@ the web a reality.
 - [x] WebTransport / WebSocket transport spec, with `serverCertificateHashes` and fallback order
 - [x] `xpilot-edge` sidecar running next to public servers
 - [x] Reference HTTPS meta patches for Classic 4.5.5, NG, TNG, and Infinity, build-verified
-- [ ] Offer the patches and sidecar to the NG, TNG, and Infinity maintainers
-- [ ] Prebuilt sidecar images and binaries
-- [ ] Native WebTransport / WebSocket inside the C/C++ servers, so no sidecar is needed
+- [x] [Inventory of every active port and its upgrade path](patches/PORTS.md)
+- [x] **`libxpilot_edge`**, an embeddable C-ABI build of the edge ([header](sidecar/include/xpilot_edge.h), feature `ffi`), with C smoke tests and server glue
+- [ ] Offer the patches and sidecar to the Classic-family, NG, TNG, and Infinity maintainers (outreach comes first; no pull requests until a maintainer is in the loop)
+- [ ] Native-edge patches for Classic, NG, and TNG that link `libxpilot_edge`, build-verified like the HTTPS meta patches ([guide](patches/webtransport/c-servers.md))
+- [ ] Native WebTransport helpers for non-C ports: framing reference and a heartbeat example ([guide](patches/webtransport/non-c-forks.md))
+- [ ] Prebuilt sidecar images and binaries, and a prebuilt `libxpilot_edge`
 
 **xpilot-play (play.xpilot.org)**
 - [x] Live lobby from the HTTPS meta, one-click Join, Direct Connect

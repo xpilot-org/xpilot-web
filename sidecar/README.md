@@ -223,6 +223,32 @@ cargo build --release
 CERT_DIR=./certs GAME_ADDR=127.0.0.1 PORT=4433 ./target/release/xpilot-edge
 ```
 
+## `libxpilot_edge`: embeddable C library
+
+The same edge can run **inside** a C/C++ server process through a small C ABI
+([`include/xpilot_edge.h`](include/xpilot_edge.h)), so a server needs no second
+process. It is behind the `ffi` Cargo feature and is **not** part of the default
+build, the `xpilot-edge` binary, or the Docker image.
+
+```bash
+scripts/build-libxpilot-edge.sh     # -> dist/libxpilot_edge.{a,so}, dist/include/xpilot_edge.h
+scripts/test-c-embed.sh             # builds, compiles examples/c/embed_demo.c, hits /healthz
+cargo test --all-features           # includes the ffi unit tests
+```
+
+```c
+xpe_config *cfg = xpe_config_new();
+xpe_config_set(cfg, "GAME_HOST", "game.example");   // same names as the env table above
+xpe_config_set(cfg, "GAME_PORTS", "15345");
+xpe_edge *edge = xpe_start(cfg, err, sizeof err);   // background threads; NULL + message on error
+xpe_config_free(cfg);
+/* ... xpe_cert_hash_b64(edge, buf, sizeof buf) for each meta heartbeat ... */
+xpe_stop(edge);
+```
+
+Status: **scaffold, pre-1.0 ABI**, tested here but not yet linked into any
+upstream server. Integration guides: [`../patches/webtransport/`](../patches/webtransport/README.md).
+
 A Docker image is in `Dockerfile`. On `game1` it runs with `network_mode:
 host` from `deploy/compose.yaml` as its **own** compose project
 (`xpilot-edge`). It does not join `xpilotm` or `xpilot-play`, and it does

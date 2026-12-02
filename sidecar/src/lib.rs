@@ -8,6 +8,8 @@
 
 pub mod cert;
 pub mod config;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 pub mod frame;
 pub mod http;
 pub mod session;
@@ -28,6 +30,7 @@ pub struct Running {
     pub addr: SocketAddr,
     pub bind: SocketAddr,
     pub cert: Arc<ArcSwap<cert::EdgeCert>>,
+    pub registry: session::Registry,
     pub shutdown: CancellationToken,
     handle: tokio::task::JoinHandle<anyhow::Result<()>>,
 }
@@ -150,6 +153,7 @@ pub async fn spawn(cfg: Config, shutdown: CancellationToken) -> anyhow::Result<R
         addr,
         bind: addr,
         cert,
+        registry,
         shutdown,
         handle,
     })
