@@ -2,26 +2,35 @@
 
 **Bringing XPilot to the web era.**
 
-XPilot was born in 1991–92, before the web. Its servers find each other
-through a UDP/TCP meta server and its clients speak raw UDP to game
-servers. That still works, but browsers can't send raw UDP, NATs and
-firewalls get in the way, and nothing is encrypted.
+XPilot was built in 1991, before the web even existed. The game clients
+and servers:
 
-`xpilot-web` is the umbrella for the modern pieces: the **protocol
-specs**, the **sidecar** that gives any unchanged server a browser
-transport, and the **reference patches** that teach existing servers the
-HTTPS meta. It is also where we track everything else needed to make
-XPilot fully playable on the web. The full story, with diagrams, is at
-[www.xpilot.org/modern/](https://www.xpilot.org/modern/).
+- make rich use of protocols and ports, which means cumbersome network
+  and router configuration, and restricted hosting options
+- were primarily built for Unix workstations and servers, which are not
+  the common computing environments today
+- predate modern transport encryption, leaving discovery and connections
+  unencrypted
 
-## The four repos
+`xpilot-web` is an effort to modernize XPilot for the web era, making it
+easy to host and play while being more secure and interoperable — without
+breaking Classic, NG, TNG, or Infinity. The full story, with diagrams, is
+at [www.xpilot.org/modern/](https://www.xpilot.org/modern/).
 
-| Repo | What it is |
-| --- | --- |
-| **[xpilot-web](https://github.com/xpilot-org/xpilot-web)** (this repo) | Umbrella: protocol specs, the `xpilot-edge` sidecar, reference server patches, and the roadmap |
-| [xpilot-play](https://github.com/xpilot-org/xpilot-play) | The [play.xpilot.org](https://play.xpilot.org) web portal: live lobby, one-click Join, Direct Connect, and the future home of pilot accounts, the ship editor, and the map editor |
-| [xpilot-js](https://github.com/xpilot-org/xpilot-js) | **XPilot JS**, the native TypeScript + Canvas browser game client (Classic 4.5.5, NG/TNG, Infinity), served at `play.xpilot.org/join` |
-| [xpilot-meta](https://github.com/xpilot-org/xpilot-meta) | The HTTPS meta server at `meta2.xpilot.org` (Rust Cloudflare Worker + Durable Object), plus the open-source classic-protocol meta and the bridge that keeps both in sync |
+## Two parts, four repos
+
+**1. Web protocols** — align protocols with modern standards: HTTPS
+discovery and browser-ready transports; the game wire protocols stay as
+they are.
+
+- **[xpilot-web](https://github.com/xpilot-org/xpilot-web)** (this repo) — the umbrella: protocol specs, the `xpilot-edge` sidecar, reference server patches, and the roadmap
+- [xpilot-meta](https://github.com/xpilot-org/xpilot-meta) — the HTTPS server directory at `meta2.xpilot.org`, plus the classic-protocol meta and the bridge between them
+
+**2. Web apps** — leverage modern browsers for fast, easy play: find a
+game and join it from a browser tab on [play.xpilot.org](https://play.xpilot.org).
+
+- [xpilot-play](https://github.com/xpilot-org/xpilot-play) — the web portal: lobby, Direct Connect, and home for pilot accounts, ship editor, and map editor
+- [xpilot-js](https://github.com/xpilot-org/xpilot-js) — XPilot JS, the native browser game client (Classic 4.5.5, NG/TNG, Infinity)
 
 Related: [xpilot-classic](https://github.com/xpilot-org/xpilot-classic)
 (Classic 4.5.5 source and releases) and
