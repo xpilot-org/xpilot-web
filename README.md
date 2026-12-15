@@ -73,38 +73,9 @@ the UDP relay, as long as it is on the public meta list.
 
 ## Roadmap and tracking
 
-The moving pieces, by repo. Open items are what's left to make XPilot on
-the web a reality.
-
-**xpilot-web (protocols, sidecar, patches)**
-- [x] HTTPS meta API v1 spec, with meta/meta2 failover and the `transports` object
-- [x] WebTransport / WebSocket transport spec, with `serverCertificateHashes` and fallback order
-- [x] `xpilot-edge` sidecar running next to public servers
-- [x] Reference HTTPS meta patches for Classic 4.5.5, NG, TNG, and Infinity, build-verified
-- [x] [Inventory of every active port and its upgrade path](patches/PORTS.md)
-- [x] **`libxpilot_edge`**, an embeddable C-ABI build of the edge ([header](sidecar/include/xpilot_edge.h), feature `ffi`), with C smoke tests and server glue
-- [ ] Offer the patches and sidecar to the Classic-family, NG, TNG, and Infinity maintainers (outreach comes first; no pull requests until a maintainer is in the loop)
-- [ ] Native-edge patches for Classic, NG, and TNG that link `libxpilot_edge`, build-verified like the HTTPS meta patches ([guide](patches/webtransport/c-servers.md))
-- [ ] Native WebTransport helpers for non-C ports: framing reference and a heartbeat example ([guide](patches/webtransport/non-c-forks.md))
-- [ ] Prebuilt sidecar images and binaries, and a prebuilt `libxpilot_edge`
-
-**xpilot-play (play.xpilot.org)**
-- [x] Live lobby from the HTTPS meta, one-click Join, Direct Connect
-- [x] Linux/WASM (unkernel) fallback for the original clients
-- [ ] Pilot accounts
-- [ ] Ship editor
-- [ ] Map editor
-
-**xpilot-js (XPilot JS client)**
-- [x] Classic 4.5.5, NG/TNG, and Infinity protocols over WebTransport, WebSocket, and the UDP relay
-- [ ] Crisp HiDPI vector rendering for every HUD and item icon
-- [ ] Closer parity with the desktop clients (options, key bindings, sounds)
-
-**xpilot-meta (HTTPS meta server)**
-- [x] HTTPS server directory at `meta2.xpilot.org`
-- [x] Bridge mirroring the classic `meta.xpilot.org` list into the HTTPS API
-- [ ] Serve the HTTPS API on `meta.xpilot.org` too
-- [ ] Retire raw-UDP meta registration
+The roadmap for every xpilot-org repo lives in [ROADMAP.md](ROADMAP.md): five
+tracks (Play, Connect, Directory, Servers and ops, Community), each split into
+Now, Next and Later, with links to the GitHub issues that carry the work.
 
 ## License
 
