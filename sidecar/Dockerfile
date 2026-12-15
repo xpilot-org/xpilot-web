@@ -18,4 +18,6 @@ USER 10001:10001
 VOLUME ["/var/lib/xpilot-edge"]
 EXPOSE 4433/tcp 4433/udp
 ENV CERT_DIR=/var/lib/xpilot-edge
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD ["/usr/local/bin/xpilot-edge", "health"]
 ENTRYPOINT ["/usr/local/bin/xpilot-edge"]

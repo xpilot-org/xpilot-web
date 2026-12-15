@@ -451,3 +451,110 @@ async fn webtransport_oversized_falls_back_to_uni_stream() {
     let _ = edge.stop().await;
     dummy.abort();
 }
+
+async fn wt_connect(
+    edge_port: u16,
+    game_port: u16,
+    hash: [u8; 32],
+) -> anyhow::Result<wtransport::Connection> {
+    use wtransport::tls::Sha256Digest;
+    use wtransport::{ClientConfig, Endpoint};
+    let config = ClientConfig::builder()
+        .with_bind_default()
+        .with_server_certificate_hashes(vec![Sha256Digest::from(hash)])
+        .build();
+    let client = Endpoint::client(config)?;
+    let url = format!("https://127.0.0.1:{edge_port}/udp?port={game_port}");
+    let conn = tokio::time::timeout(Duration::from_secs(5), client.connect(url)).await??;
+    Ok(conn)
+}
+
+async fn wt_echo(conn: &wtransport::Connection, game_port: u16, payload: &[u8]) {
+    conn.send_datagram(frame::prepend(game_port, payload))
+        .expect("send");
+    loop {
+        let d = tokio::time::timeout(Duration::from_secs(3), conn.receive_datagram())
+            .await
+            .expect("wt echo timeout")
+            .expect("wt echo");
+        if frame::is_json_control(&d) {
+            continue;
+        }
+        let (port, data) = frame::split(&d, 2048).unwrap();
+        assert_eq!(port, game_port);
+        assert_eq!(data, payload);
+        return;
+    }
+}
+
+/// A certificate rotation must keep the UDP socket bound and existing sessions
+/// alive, and new sessions must see the new hash (xpilot-org/xpilot-web#10).
+#[tokio::test]
+async fn webtransport_rotation_keeps_socket_and_sessions() {
+    let (game_port, dummy) = dummy_game().await;
+    let edge = start_edge(game_port).await;
+    let old_hash = edge.cert_der_sha256();
+
+    let before = wt_connect(edge.port(), game_port, old_hash)
+        .await
+        .expect("connect before rotation");
+    wt_echo(&before, game_port, b"before").await;
+
+    // rotate: what cert::rotation_loop does when the cert is close to expiry
+    let cfg = Config::test(IpAddr::V4(Ipv4Addr::LOCALHOST), PortSet::new([game_port]));
+    let next = xpilot_edge::cert::generate(&cfg).expect("generate");
+    let new_hash = next.hash_sha256;
+    assert_ne!(new_hash, old_hash);
+    edge.cert.store(Arc::new(next));
+    // the accept loop polls the slot every 5 s
+    tokio::time::sleep(Duration::from_millis(6500)).await;
+
+    // the WebTransport UDP socket is still held by the edge
+    assert!(
+        std::net::UdpSocket::bind(("127.0.0.1", edge.port())).is_err(),
+        "UDP {} was released by the rotation",
+        edge.port()
+    );
+    // the session opened before the rotation still works
+    wt_echo(&before, game_port, b"after").await;
+    // new sessions get the new certificate; the old hash no longer verifies
+    let fresh = wt_connect(edge.port(), game_port, new_hash)
+        .await
+        .expect("connect after rotation");
+    wt_echo(&fresh, game_port, b"fresh").await;
+    assert!(
+        wt_connect(edge.port(), game_port, old_hash).await.is_err(),
+        "old hash still accepted"
+    );
+
+    before.close(0u32.into(), b"done");
+    fresh.close(0u32.into(), b"done");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let _ = edge.stop().await;
+    dummy.abort();
+}
+
+/// If the WebTransport listener cannot run, Running::wait resolves with an
+/// error so the binary exits and its supervisor restarts it, instead of
+/// serving TCP only (xpilot-org/xpilot-web#10).
+#[tokio::test]
+async fn wait_reports_webtransport_failure() {
+    install_crypto();
+    let (game_port, dummy) = dummy_game().await;
+    // hold the UDP port the edge will want, leaving the TCP port free
+    let squatter = std::net::UdpSocket::bind("127.0.0.1:0").expect("udp squatter");
+    let port = squatter.local_addr().unwrap().port();
+    let mut cfg = Config::test(IpAddr::V4(Ipv4Addr::LOCALHOST), PortSet::new([game_port]));
+    cfg.bind = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+    cfg.wt_bind_attempts = 1;
+    let mut edge = spawn(cfg, CancellationToken::new())
+        .await
+        .expect("spawn edge");
+    let res = tokio::time::timeout(Duration::from_secs(5), edge.wait())
+        .await
+        .expect("wait() should resolve when WebTransport fails");
+    let err = res.expect_err("wait() must report the failure");
+    assert!(format!("{err:#}").contains("webtransport"), "err={err:#}");
+    drop(squatter);
+    dummy.abort();
+}

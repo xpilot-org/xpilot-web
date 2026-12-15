@@ -168,6 +168,13 @@ rotates it when less than `ROTATE_BEFORE_SECS` (default 24 h) remains.
 The hash published on `/info` always matches the certificate the
 WebTransport endpoint is currently presenting.
 
+Rotation swaps the identity on the existing endpoint (same UDP socket), so
+sessions already open keep running and new sessions see the new hash. If
+the WebTransport or HTTPS/WSS listener ever stops, the process exits
+non-zero so Docker or systemd restarts it. `xpilot-edge health` is the
+container healthcheck: it fails unless both TCP and UDP are held on the
+listen port.
+
 For **WSS / HTTPS**, you can optionally point `TLS_CERT_PEM` and
 `TLS_KEY_PEM` at a Let's Encrypt (or other) PEM pair. That is used only
 for the TCP listener; WebTransport keeps the 14-day self-signed cert.
@@ -210,6 +217,7 @@ an `ENTER_GAME` reply. The sidecar will not forward to meta (`5500`,
 | `CERT_DIR` | (none) | Persist/rotate the 14-day cert (`cert.pem` + `key.pem`) |
 | `TLS_CERT_PEM` / `TLS_KEY_PEM` | (none) | Optional operator cert for TCP only |
 | `ROTATE_BEFORE_SECS` | `86400` | Rotate when remaining validity drops below this |
+| `WT_BIND_ATTEMPTS` | `10` | Startup attempts (3 s apart) to bind the WebTransport UDP socket |
 | `CERT_SANS` | (host + localhost + IPs) | Extra SANs for the self-signed cert |
 | `RUST_LOG` | `info` | `tracing` filter |
 
