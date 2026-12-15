@@ -70,9 +70,18 @@ async fn main() -> anyhow::Result<()> {
         cert_hash = %running.cert_hash_b64(),
         "ready"
     );
-    tokio::select! {
-        _ = shutdown.cancelled() => {}
-        res = running.wait() => {
+    // biased: on SIGTERM/SIGINT both branches can be ready (the listeners end
+    // because of the shutdown); prefer the clean path. A listener ending while
+    // shutdown is not cancelled is a failure: exit 1 so the supervisor restarts us.
+    let ended = tokio::select! {
+        biased;
+        _ = shutdown.cancelled() => None,
+        res = running.wait() => Some(res),
+    };
+    match ended {
+        None => running.stop().await?,
+        Some(_) if shutdown.is_cancelled() => {}
+        Some(res) => {
             let why = match res {
                 Err(e) => format!("{e:#}"),
                 Ok(()) => "listener task ended".to_string(),
@@ -81,7 +90,6 @@ async fn main() -> anyhow::Result<()> {
             std::process::exit(1);
         }
     }
-    running.stop().await?;
     info!("bye");
     Ok(())
 }
