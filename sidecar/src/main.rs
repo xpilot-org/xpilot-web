@@ -102,8 +102,14 @@ fn health(cfg: &Config) -> i32 {
     use std::net::{SocketAddr, TcpStream, UdpSocket};
     use std::time::Duration;
     let port = cfg.bind.port();
+    // Probe loopback in the configured family ([::] with bindv6only=1 does not
+    // accept on 127.0.0.1).
     let tcp_target = if cfg.bind.ip().is_unspecified() {
-        SocketAddr::from(([127, 0, 0, 1], port))
+        if cfg.bind.is_ipv6() {
+            SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, port))
+        } else {
+            SocketAddr::from(([127, 0, 0, 1], port))
+        }
     } else {
         cfg.bind
     };

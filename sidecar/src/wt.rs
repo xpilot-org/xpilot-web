@@ -28,8 +28,15 @@ pub async fn serve(
     // closing the endpoint and binding a new one on the same port fails with
     // EADDRINUSE while the old socket is still draining (game1, 2026-12-13,
     // xpilot-org/xpilot-web#9 and #10).
-    let endpoint = bind_endpoint(bind, &cert, cfg.wt_bind_attempts).await?;
+    let Some(endpoint) = bind_endpoint(bind, &cert, cfg.wt_bind_attempts, &shutdown).await? else {
+        info!("webtransport shutting down (during bind)");
+        return Ok(());
+    };
     let mut seen = cert.load().hash_sha256;
+    // A persistent interval, not a per-iteration sleep: accept() completing
+    // would cancel the sleep, and under steady traffic the reload never ran.
+    let mut reload = tokio::time::interval(Duration::from_secs(5));
+    reload.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         tokio::select! {
             _ = shutdown.cancelled() => {
@@ -37,7 +44,7 @@ pub async fn serve(
                 endpoint.close(0u32.into(), b"shutdown");
                 return Ok(());
             }
-            _ = tokio::time::sleep(Duration::from_secs(5)) => {
+            _ = reload.tick() => {
                 let current = cert.load();
                 if current.hash_sha256 != seen {
                     endpoint
@@ -76,21 +83,26 @@ fn server_config(bind: SocketAddr, cert: &EdgeCert) -> ServerConfig {
 }
 
 /// Bind the WebTransport endpoint, retrying a few times (3 s apart) so a
-/// socket still held by a previous process does not kill startup.
+/// socket still held by a previous process does not kill startup. Returns
+/// None when shutdown is requested while waiting between attempts.
 async fn bind_endpoint(
     bind: SocketAddr,
     cert: &ArcSwap<EdgeCert>,
     attempts: u32,
-) -> anyhow::Result<Endpoint<wtransport::endpoint::endpoint_side::Server>> {
+    shutdown: &CancellationToken,
+) -> anyhow::Result<Option<Endpoint<wtransport::endpoint::endpoint_side::Server>>> {
     let attempts = attempts.max(1);
     let mut attempt = 1;
     loop {
         match Endpoint::server(server_config(bind, &cert.load())) {
-            Ok(endpoint) => return Ok(endpoint),
+            Ok(endpoint) => return Ok(Some(endpoint)),
             Err(e) if attempt < attempts => {
                 warn!(%bind, attempt, attempts, "webtransport bind failed, retrying: {e}");
                 attempt += 1;
-                tokio::time::sleep(Duration::from_secs(3)).await;
+                tokio::select! {
+                    _ = shutdown.cancelled() => return Ok(None),
+                    _ = tokio::time::sleep(Duration::from_secs(3)) => {}
+                }
             }
             Err(e) => return Err(e).context("webtransport endpoint"),
         }
