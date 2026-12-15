@@ -48,6 +48,19 @@ impl Running {
         self.cert.load().hash_sha256
     }
 
+    /// Resolves when any listener task (HTTPS/WSS, WebTransport, rotation)
+    /// ends. Before shutdown that is always a failure: the binary exits
+    /// non-zero so its supervisor (Docker `restart: unless-stopped`) restarts
+    /// it, instead of limping on with one listener gone. Do not call
+    /// `stop` after this has resolved.
+    pub async fn wait(&mut self) -> anyhow::Result<()> {
+        match (&mut self.handle).await {
+            Ok(Ok(())) => Err(anyhow::anyhow!("an edge listener task ended")),
+            Ok(Err(e)) => Err(e),
+            Err(e) => Err(anyhow::anyhow!("edge task: {e}")),
+        }
+    }
+
     /// Signal shutdown and wait for tasks to finish.
     pub async fn stop(self) -> anyhow::Result<()> {
         self.shutdown.cancel();

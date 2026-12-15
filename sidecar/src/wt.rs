@@ -10,7 +10,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 use wtransport::endpoint::IncomingSession;
 use wtransport::error::{ConnectionError, SendDatagramError};
 use wtransport::{Connection, Endpoint, ServerConfig};
@@ -23,46 +23,76 @@ pub async fn serve(
     shutdown: CancellationToken,
 ) -> anyhow::Result<()> {
     info!(%bind, "webtransport accept loop");
+    // One endpoint (one UDP socket) for the life of the process. A certificate
+    // rotation swaps the identity in place with reload_config(.., false):
+    // closing the endpoint and binding a new one on the same port fails with
+    // EADDRINUSE while the old socket is still draining (game1, 2026-12-13,
+    // xpilot-org/xpilot-web#9 and #10).
+    let endpoint = bind_endpoint(bind, &cert, cfg.wt_bind_attempts).await?;
+    let mut seen = cert.load().hash_sha256;
     loop {
-        if shutdown.is_cancelled() {
-            return Ok(());
-        }
-        let identity = cert.load().identity();
-        let config = ServerConfig::builder()
-            .with_bind_address(bind)
-            .with_identity(identity)
-            .keep_alive_interval(Some(Duration::from_secs(3)))
-            .max_idle_timeout(Some(Duration::from_secs(30)))
-            .expect("idle timeout is a valid quinn config")
-            .build();
-        let endpoint = Endpoint::server(config).context("webtransport endpoint")?;
-        let seen = cert.load().hash_sha256;
-        loop {
-            tokio::select! {
-                _ = shutdown.cancelled() => {
-                    info!("webtransport shutting down");
-                    endpoint.close(0u32.into(), b"shutdown");
-                    return Ok(());
-                }
-                _ = tokio::time::sleep(Duration::from_secs(5)) => {
-                    let now = cert.load().hash_sha256;
-                    if now != seen {
-                        info!("webtransport identity changed; rebinding endpoint");
-                        endpoint.close(0u32.into(), b"rotate");
-                        break;
-                    }
-                }
-                incoming = endpoint.accept() => {
-                    let cfg = cfg.clone();
-                    let registry = registry.clone();
-                    let shutdown = shutdown.clone();
-                    tokio::spawn(async move {
-                        if let Err(e) = handle_incoming(incoming, cfg, registry, shutdown).await {
-                            debug!("webtransport session: {e:#}");
-                        }
-                    });
+        tokio::select! {
+            _ = shutdown.cancelled() => {
+                info!("webtransport shutting down");
+                endpoint.close(0u32.into(), b"shutdown");
+                return Ok(());
+            }
+            _ = tokio::time::sleep(Duration::from_secs(5)) => {
+                let current = cert.load();
+                if current.hash_sha256 != seen {
+                    endpoint
+                        .reload_config(server_config(bind, &current), false)
+                        .context("webtransport identity reload")?;
+                    seen = current.hash_sha256;
+                    info!(
+                        hash = %current.hash_b64,
+                        expires = %current.not_after_rfc3339(),
+                        "webtransport identity rotated in place (same socket)"
+                    );
                 }
             }
+            incoming = endpoint.accept() => {
+                let cfg = cfg.clone();
+                let registry = registry.clone();
+                let shutdown = shutdown.clone();
+                tokio::spawn(async move {
+                    if let Err(e) = handle_incoming(incoming, cfg, registry, shutdown).await {
+                        debug!("webtransport session: {e:#}");
+                    }
+                });
+            }
+        }
+    }
+}
+
+fn server_config(bind: SocketAddr, cert: &EdgeCert) -> ServerConfig {
+    ServerConfig::builder()
+        .with_bind_address(bind)
+        .with_identity(cert.identity())
+        .keep_alive_interval(Some(Duration::from_secs(3)))
+        .max_idle_timeout(Some(Duration::from_secs(30)))
+        .expect("idle timeout is a valid quinn config")
+        .build()
+}
+
+/// Bind the WebTransport endpoint, retrying a few times (3 s apart) so a
+/// socket still held by a previous process does not kill startup.
+async fn bind_endpoint(
+    bind: SocketAddr,
+    cert: &ArcSwap<EdgeCert>,
+    attempts: u32,
+) -> anyhow::Result<Endpoint<wtransport::endpoint::endpoint_side::Server>> {
+    let attempts = attempts.max(1);
+    let mut attempt = 1;
+    loop {
+        match Endpoint::server(server_config(bind, &cert.load())) {
+            Ok(endpoint) => return Ok(endpoint),
+            Err(e) if attempt < attempts => {
+                warn!(%bind, attempt, attempts, "webtransport bind failed, retrying: {e}");
+                attempt += 1;
+                tokio::time::sleep(Duration::from_secs(3)).await;
+            }
+            Err(e) => return Err(e).context("webtransport endpoint"),
         }
     }
 }

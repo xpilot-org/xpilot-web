@@ -2,7 +2,7 @@
 
 use anyhow::Context;
 use tokio_util::sync::CancellationToken;
-use tracing::info;
+use tracing::{error, info};
 use xpilot_edge::config::Config;
 use xpilot_edge::spawn;
 
@@ -31,6 +31,9 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = Config::from_env().context("config")?;
+    if std::env::args().nth(1).as_deref() == Some("health") {
+        std::process::exit(health(&cfg));
+    }
     info!(
         bind = %cfg.bind,
         game = %cfg.game_addr,
@@ -61,14 +64,57 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
-    let running = spawn(cfg, shutdown.clone()).await?;
+    let mut running = spawn(cfg, shutdown.clone()).await?;
     info!(
         addr = %running.addr,
         cert_hash = %running.cert_hash_b64(),
         "ready"
     );
-    shutdown.cancelled().await;
+    tokio::select! {
+        _ = shutdown.cancelled() => {}
+        res = running.wait() => {
+            let why = match res {
+                Err(e) => format!("{e:#}"),
+                Ok(()) => "listener task ended".to_string(),
+            };
+            error!("edge listener failed, exiting so the supervisor restarts us: {why}");
+            std::process::exit(1);
+        }
+    }
     running.stop().await?;
     info!("bye");
     Ok(())
+}
+
+/// `xpilot-edge health`: container healthcheck. Healthy when both the TCP
+/// (HTTPS/WSS) listener and the UDP (WebTransport) socket are held on the
+/// configured port. The UDP probe tries to bind the same address: success
+/// means nobody holds it, i.e. WebTransport is down.
+fn health(cfg: &Config) -> i32 {
+    use std::net::{SocketAddr, TcpStream, UdpSocket};
+    use std::time::Duration;
+    let port = cfg.bind.port();
+    let tcp_target = if cfg.bind.ip().is_unspecified() {
+        SocketAddr::from(([127, 0, 0, 1], port))
+    } else {
+        cfg.bind
+    };
+    if TcpStream::connect_timeout(&tcp_target, Duration::from_secs(3)).is_err() {
+        eprintln!("unhealthy: no TCP listener on {tcp_target}");
+        return 1;
+    }
+    match UdpSocket::bind(cfg.bind) {
+        Ok(_) => {
+            eprintln!(
+                "unhealthy: UDP {} is not bound (WebTransport down)",
+                cfg.bind
+            );
+            1
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => 0,
+        Err(e) => {
+            eprintln!("unhealthy: UDP probe on {}: {e}", cfg.bind);
+            1
+        }
+    }
 }

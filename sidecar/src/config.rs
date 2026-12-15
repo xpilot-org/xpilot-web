@@ -40,6 +40,9 @@ pub struct Config {
     pub cert_dir: Option<PathBuf>,
     /// Rotate when less than this much validity remains (default 24h).
     pub rotate_before: Duration,
+    /// How many times to try binding the WebTransport UDP socket at startup
+    /// (3 s apart) before giving up and exiting (default 10).
+    pub wt_bind_attempts: u32,
     pub subject_alt_names: Vec<String>,
 }
 
@@ -126,6 +129,7 @@ impl Config {
             tls_key_pem: env_path("TLS_KEY_PEM"),
             cert_dir: env_path("CERT_DIR"),
             rotate_before: Duration::from_secs(env_parse(lookup, "ROTATE_BEFORE_SECS", 24 * 3600)?),
+            wt_bind_attempts: env_parse(lookup, "WT_BIND_ATTEMPTS", 10u32)?.max(1),
             subject_alt_names: sans,
         })
     }
@@ -150,6 +154,7 @@ impl Config {
             tls_key_pem: None,
             cert_dir: None,
             rotate_before: Duration::from_secs(24 * 3600),
+            wt_bind_attempts: 1,
             subject_alt_names: vec![
                 "localhost".into(),
                 "127.0.0.1".into(),

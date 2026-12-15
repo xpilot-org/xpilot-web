@@ -80,8 +80,7 @@ pub fn store(cfg: Arc<Config>) -> Result<EdgeCert> {
             match load_identity_from_pem_files(&cert_path, &key_path) {
                 Ok(identity) => match inspect(identity, &cfg) {
                     Ok(mut cert) => {
-                        if cert.is_valid_webtransport_cert()
-                            && cert.remaining() > cfg.rotate_before
+                        if cert.is_valid_webtransport_cert() && cert.remaining() > cfg.rotate_before
                         {
                             apply_operator_tcp(&mut cert, &cfg)?;
                             info!(
@@ -187,7 +186,10 @@ fn apply_operator_tcp(cert: &mut EdgeCert, cfg: &Config) -> Result<()> {
             cert.tcp_cert_pem = cert_pem;
             cert.tcp_key_pem = key_pem;
             cert.tcp_is_operator = true;
-            info!("TCP HTTPS/WSS will use operator certificate {}", c.display());
+            info!(
+                "TCP HTTPS/WSS will use operator certificate {}",
+                c.display()
+            );
             Ok(())
         }
         (None, None) => Ok(()),
@@ -195,10 +197,7 @@ fn apply_operator_tcp(cert: &mut EdgeCert, cfg: &Config) -> Result<()> {
     }
 }
 
-fn load_identity_from_pem_files(
-    cert: &std::path::Path,
-    key: &std::path::Path,
-) -> Result<Identity> {
+fn load_identity_from_pem_files(cert: &std::path::Path, key: &std::path::Path) -> Result<Identity> {
     // Identity::load_pemfiles is async; we are on a sync start path, so read
     // the files and construct the identity from DER.
     let cert_pem = std::fs::read_to_string(cert)?;
@@ -213,8 +212,7 @@ fn identity_from_pem(cert_pem: &str, key_pem: &str) -> Result<Identity> {
         .context("parse cert pem")?
         .into_iter()
         .map(|der| {
-            Certificate::from_der(der.to_vec())
-                .map_err(|e| anyhow::anyhow!("cert der: {e}"))
+            Certificate::from_der(der.to_vec()).map_err(|e| anyhow::anyhow!("cert der: {e}"))
         })
         .collect::<Result<Vec<_>>>()?;
     if certs.is_empty() {
@@ -228,7 +226,11 @@ fn identity_from_pem(cert_pem: &str, key_pem: &str) -> Result<Identity> {
     Ok(Identity::new(chain, key))
 }
 
-fn save_identity(cert: &EdgeCert, cert_path: &std::path::Path, key_path: &std::path::Path) -> Result<()> {
+fn save_identity(
+    cert: &EdgeCert,
+    cert_path: &std::path::Path,
+    key_path: &std::path::Path,
+) -> Result<()> {
     std::fs::write(cert_path, &cert.cert_pem)
         .with_context(|| format!("write {}", cert_path.display()))?;
     std::fs::write(key_path, &cert.key_pem)
@@ -405,8 +407,8 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 }
 
 /// Reload the self-signed cert when it is close to expiry. The WebTransport
-/// accept loop notices the identity change and rebinds; the HTTPS acceptor is
-/// swapped in place.
+/// accept loop notices the identity change and reloads it on the same socket
+/// (no rebind); the HTTPS acceptor is swapped in place.
 pub async fn rotation_loop(
     cfg: Arc<Config>,
     slot: Arc<ArcSwap<EdgeCert>>,
@@ -456,11 +458,20 @@ mod tests {
         assert!(cert.is_valid_webtransport_cert());
         assert!(cert.validity() <= Duration::from_secs(14 * 24 * 3600));
         assert!(cert.validity() >= Duration::from_secs(12 * 24 * 3600));
-        assert_eq!(sha256_soft(&cert.identity().certificate_chain().as_slice()[0].der()[..]), cert.hash_sha256);
+        assert_eq!(
+            sha256_soft(&cert.identity().certificate_chain().as_slice()[0].der()[..]),
+            cert.hash_sha256
+        );
         // Standard base64, 32-byte SHA-256 → 44 chars with padding.
         assert_eq!(cert.hash_b64.len(), 44);
-        assert!(cert.hash_b64.chars().all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '='));
-        assert!(cert.sans.iter().any(|s| s == "localhost" || s == "127.0.0.1"));
+        assert!(cert
+            .hash_b64
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '='));
+        assert!(cert
+            .sans
+            .iter()
+            .any(|s| s == "localhost" || s == "127.0.0.1"));
         // PEM starts like a certificate.
         assert!(cert.cert_pem.contains("BEGIN CERTIFICATE"));
         assert!(cert.key_pem.contains("BEGIN"));
