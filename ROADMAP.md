@@ -7,11 +7,11 @@ in the repo that owns them, labelled by track (`track:play`, `track:connect`,
 (protocols, audio, architecture) are linked from here; they don't track status.
 
 **Now** is this week, **Next** is the following few weeks, **Later** is
-unscheduled. Last updated 2026-12-15.
+unscheduled. Last updated 2026-12-16.
 
 ## Status at a glance
 
-- XPilot JS **0.5.19** is live at [play.xpilot.org/join](https://play.xpilot.org/join).
+- XPilot JS **0.5.23** is live at [play.xpilot.org/join](https://play.xpilot.org/join).
 - game1.xpilot.org runs Classic 4.5.5 and TNG 5.1. Both are listed on [meta2.xpilot.org](https://meta2.xpilot.org/v1/servers.json) with WebTransport.
 - 2026-12-15 fixes: game1 WebTransport restored ([xpilot-web#9](https://github.com/xpilot-org/xpilot-web/issues/9)). The hung game1 servers were restarted, and a watchdog now restarts them if they hang again ([xpilot-infra#1](https://github.com/xpilot-org/xpilot-infra/issues/1)). The droplet was patched and rebooted ([xpilot-infra#2](https://github.com/xpilot-org/xpilot-infra/issues/2)).
 
@@ -24,7 +24,7 @@ Shipped
 - [x] Live lobby from the HTTPS meta, one-click Join, Direct Connect
 - [x] Linux/WASM (unkernel) fallback for the original clients
 - [x] Controls and key bindings overlay (0.5.12)
-- [x] Sound effects, opt-in and off by default, with an Audio pane and a generated thrust loop (0.5.14–0.5.19)
+- [x] Sound effects, opt-in and off by default, with an Audio pane and a generated thrust loop (0.5.14–0.5.23: thrust loop, explosions, tractor beam, bounces, pickups)
 - [x] Gamepad support (0.5.18; not yet tried on a physical controller)
 - [x] All 21 classic item icons as crisp vectors (0.5.11); canvas renders at up to 3x device pixels
 
@@ -32,9 +32,13 @@ Now
 - [ ] Serve `/join/version.json` from the client ([xpilot-js#35](https://github.com/xpilot-org/xpilot-js/issues/35))
 - [ ] Lobby reads the client version instead of a hardcoded label ([xpilot-play#7](https://github.com/xpilot-org/xpilot-play/issues/7))
 - [ ] Gamepad test on real hardware; feedback on sound-on Audio pane and thrust
+- [ ] Audio phase 2 ([plan](https://cursor.com/canvas/store-98d6421c-1de6-4622-bef4-e5fd0746b3ef/9e5787a0-d5af-48a2-afb6-2eccec25f16f)): server sound events drive the effects, with client cues only for latency-sensitive or unreported sounds. Ships in four releases:
+  - [ ] A. Server events on, a pack.json mapping for all 83 classic ids, dedupe, a springy bounce, and an explosion for each object whose tail scales with its size (0.5.24, [xpilot-js#40](https://github.com/xpilot-org/xpilot-js/issues/40))
+  - [ ] B. Central mixer (priority, voice caps, ducking), Effects/UI/Engine sliders, spark crackle (0.5.25, [xpilot-js#41](https://github.com/xpilot-org/xpilot-js/issues/41))
+  - [ ] C. Stereo panning, full palette, game-state cues (low fuel, respawn, ball, round) (0.5.26, [xpilot-js#42](https://github.com/xpilot-org/xpilot-js/issues/42))
+  - [ ] D. Loudness normalization with a CI check, soundboard, offline-render tests (0.5.27, [xpilot-js#43](https://github.com/xpilot-org/xpilot-js/issues/43))
 
 Next
-- [ ] Audio phase 2: all 83 classic sounds, game-state cues (low fuel, speed, ball), stereo panning, core sounds for servers that send none
 - [ ] Crisp vector HUD panels and text (item icons are done)
 - [ ] HUD extras: kill feed, respawn countdown, team colours, talk history, touch controls
 - [ ] Instant practice: fly against robots in the page before joining a game
