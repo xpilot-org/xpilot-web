@@ -36,7 +36,7 @@ Now
   - [ ] A. Server events on, a pack.json mapping for all 83 classic ids, dedupe, a springy bounce, and an explosion for each object whose tail scales with its size (0.5.24, [xpilot-js#40](https://github.com/xpilot-org/xpilot-js/issues/40))
   - [ ] B. Central mixer (priority, voice caps, ducking), Effects/UI/Engine sliders, spark crackle (0.5.25, [xpilot-js#41](https://github.com/xpilot-org/xpilot-js/issues/41))
   - [ ] C. Stereo panning, full palette, game-state cues (low fuel, respawn, ball, round) (0.5.26, [xpilot-js#42](https://github.com/xpilot-org/xpilot-js/issues/42))
-  - [ ] D. Loudness normalization with a CI check, soundboard, offline-render tests (0.5.27, [xpilot-js#43](https://github.com/xpilot-org/xpilot-js/issues/43))
+  - [x] D. Loudness normalization with a CI check, soundboard, offline-render tests (0.5.28 on `xpilot-js` main, [xpilot-js#43](https://github.com/xpilot-org/xpilot-js/issues/43))
 
 Next
 - [ ] Crisp vector HUD panels and text (item icons are done)
